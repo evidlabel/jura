@@ -42,5 +42,10 @@ bin = "grok"
 title = "Grok Build"
 
 [[agent]]
+name = "pi"
+command = "pi"
+bin = "pi"
+
+[[agent]]
 name = "shell"
 command = ""

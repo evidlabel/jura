@@ -8,7 +8,7 @@ from workbench import agents
 
 def test_shipped_names():
     rows = agents.parse(agents.shipped_text())
-    assert [r["name"] for r in rows] == ["OpenCode", "Hermes", "Codex", "Claude", "Grok", "shell"]
+    assert [r["name"] for r in rows] == ["OpenCode", "Hermes", "Codex", "Claude", "Grok", "pi", "shell"]
     grok = next(r for r in rows if r["name"] == "Grok")
     assert grok["command"] == "grok" and grok["title"] == "Grok Build"
     hermes = next(r for r in rows if r["name"] == "Hermes")
@@ -54,7 +54,7 @@ def test_user_file_replaces_the_shipped_list(monkeypatch, tmp_path):
 def test_missing_override_uses_the_shipped_names(monkeypatch, tmp_path):
     monkeypatch.delenv("WORKBENCH_AGENTS", raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "absent"))
-    assert [r["name"] for r in agents.catalogue()] == ["OpenCode", "Hermes", "Codex", "Claude", "Grok", "shell"]
+    assert [r["name"] for r in agents.catalogue()] == ["OpenCode", "Hermes", "Codex", "Claude", "Grok", "pi", "shell"]
 
 
 def test_env_config_is_folded_into_the_command(monkeypatch, tmp_path):
