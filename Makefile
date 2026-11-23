@@ -49,7 +49,7 @@ tool: app-build ## Install `jura` as a uv tool from this checkout, and workbench
 	install -m 755 app/target/release/workbench-app $(HOME)/.local/bin/workbench-app
 	ln -sf jura $(HOME)/.local/bin/workbench  # old name, for cases whose AGENTS.md still says `workbench`
 
-release: ## Release VERSION=X from main: check, bump, commit, tag vX, then ask before pushing
+release: ## Release the next version (or VERSION=X) from main: check, bump, commit, tag vX, then ask before pushing
 	./tools/release.sh "$(VERSION)"
 
 vendor-cm: ## Rebuild the Write editor bundle vendor/codemirror.min.js from tools/codemirror (needs npm)

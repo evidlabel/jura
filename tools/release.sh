@@ -1,5 +1,7 @@
 #!/bin/bash
 # make release VERSION=0.2.3a1 — bump, check, commit "release X", tag vX, then (asked) push main and the tag.
+# Plain `make release` takes the next version: the last number goes up by one
+# (0.3.1a1 -> 0.3.1a2, 0.3.1 -> 0.3.2). Say VERSION=X for any other step.
 #
 # Refuses unless: on main, no uncommitted changes, not behind origin/main, the tag is new,
 # and lint + tests pass. The version lives in pyproject.toml, src/workbench/__init__.py,
@@ -16,11 +18,16 @@ new="${1:-}"
 old="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)"
 die() { echo "release: $*" >&2; exit 1; }
 
-[ -n "$new" ] || die "say which version: make release VERSION=X (now $old)"
+if [ -z "$new" ]; then
+  [[ "$old" =~ ^(.*[^0-9])([0-9]+)$ ]] || die "cannot work out the version after $old: make release VERSION=X"
+  new="${BASH_REMATCH[1]}$((BASH_REMATCH[2] + 1))"
+  echo "release: no VERSION given, taking the next one: $new (make release VERSION=X for another)"
+fi
 [[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$ ]] || die "$new is not a version like 0.2.3 or 0.2.3a1"
 [ "$new" != "$old" ] || die "already at $old"
 [ "$(git branch --show-current)" = main ] || die "release from main (on $(git branch --show-current))"
-git diff --quiet && git diff --cached --quiet || die "commit or stash your changes first"
+git diff --quiet && git diff --cached --quiet \
+  || die "commit or stash your changes first: $(git diff --name-only HEAD | paste -sd' ')"
 git rev-parse -q --verify "refs/tags/v$new" >/dev/null && die "tag v$new exists"
 if git fetch -q origin main 2>/dev/null; then
   [ -z "$(git rev-list HEAD..origin/main)" ] || die "main is behind origin/main: pull first"
