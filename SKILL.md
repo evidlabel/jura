@@ -12,12 +12,12 @@ Discover: `workbench -h`, `evid -h`.
 ## Read
 
 - `evid set list`: the linked global sets. `evid --db evid set list`: the local sets, including a did set handed off into `evid/anon/anon_set_<name>/`. Placeholders (`[PERSON 1]`) are identities: keep them verbatim, and never guess who they are.
-- `evid search text -s SET "…"`, `evid label ls -s SET -u UUID`. Citations for the linked sets are one file, `refs/refs.yml` at the workdir root: each set is gathered on its own, then `evid refs merge`. `jura gather` rewrites it, from any folder in the case, merging hand-added `refs/extra/*.yml` (citations from outside evid, such as a lawcite statute) after the sets. labquote prints only the entries a document cites.
+- `evid search text -s SET "…"`, `evid label ls -s SET -u UUID`. Citations for the linked sets are one file, `refs/refs.yml` at the workdir root: each set is gathered on its own, then `evid export merge`. `jura gather` rewrites it, from any folder in the case, merging hand-added `refs/extra/*.yml` (citations from outside evid, such as a lawcite statute) after the sets. labquote prints only the entries a document cites.
 
 ## Write
 
 - Typst. `main.typ` is the case map (the question, the line, what is open). Memos and briefs are other files. There can be any number of them. Quote only through labquote keys (`#blockq(<key>)`, `#inlineq`, `#cite-ref`) against `refs/refs.yml`, loaded from any folder as `#setup(yaml("/refs/refs.yml"))`. Quote text always comes from evid at compile time, never from you.
-- `refs/refs.yml` is the only citation file. Any other `refs.yml` in the case is in the wrong place and is not read: never write one (not even with `evid set gather -o`), and never search for where refs go, in the case or in the workbench code. When keys are missing or stale, run `jura gather`. It also lists stray `refs.yml` files.
+- `refs/refs.yml` is the only citation file. Any other `refs.yml` in the case is in the wrong place and is not read: never write one (not even with `evid export gather -o`), and never search for where refs go, in the case or in the workbench code. When keys are missing or stale, run `jura gather`. It also lists stray `refs.yml` files.
 - Where every file goes is fixed: the case's `AGENTS.md` has the layout, and `jura layout` prints it and lists anything in the wrong place, with the `git mv` / `git rm` that fixes it. In short: documents are `docs/<topic>/<name>.typ`, PDFs are only ever `out/<same path>.pdf` (not in git), citations are `refs/refs.yml` plus hand-added `refs/extra/*.yml`. Never derive it from anywhere else.
 - `jura compile docs/<topic>/<name>.typ` to check your work: it writes `out/docs/<topic>/<name>.pdf`.
 

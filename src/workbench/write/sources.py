@@ -822,7 +822,7 @@ def gather(workdir: Path) -> dict:
         for i, (slug, db) in enumerate(jobs):
             dest = Path(tmp) / f"{i:02d}-{slug}.yml"
             try:
-                _run([evid_bin(), *_evid_db_args(db), "set", "gather", slug, "-o", str(dest)])
+                _run([evid_bin(), *_evid_db_args(db), "export", "gather", slug, "-o", str(dest)])
             except PullError as e:
                 errors.append(f"{slug}: {e}")
                 continue
@@ -832,7 +832,7 @@ def gather(workdir: Path) -> dict:
         if not parts:
             return {"ref": "", "errors": errors, "stray": stray}
         try:
-            _run([evid_bin(), "refs", "merge", "-o", str(out), *[str(p) for p in parts]])
+            _run([evid_bin(), "export", "merge", "-o", str(out), *[str(p) for p in parts]])
         except PullError as e:
             errors.append(f"merge: {e}")
             return {"ref": "", "errors": errors, "stray": stray}

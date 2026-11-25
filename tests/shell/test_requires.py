@@ -22,17 +22,17 @@ def tools(tmp_path, monkeypatch):
 
 
 def test_new_enough_is_quiet(tools):
-    tools("0.8.0", "did 0.3.10")  # 0.3.10 > 0.3.2: compared as numbers
-    assert requires.check("evid").problem == "" and requires.check("evid").version == "0.8.0"
+    tools("0.8.2", "did 0.3.10")  # 0.3.10 > 0.3.2: compared as numbers
+    assert requires.check("evid").problem == "" and requires.check("evid").version == "0.8.2"
     assert requires.check("did").problem == ""
 
 
 def test_too_old_and_missing_are_named(tools, monkeypatch):
-    tools("0.7.1", "garbage")
-    assert requires.check("evid").problem == "evid 0.7.1 is older than this workbench needs (0.8.0 or newer)"
+    tools("0.8.1", "garbage")
+    assert requires.check("evid").problem == "evid 0.8.1 is older than this workbench needs (0.8.2 or newer)"
     assert "did not print a version" in requires.check("did").problem
     monkeypatch.setenv("WORKBENCH_EVID_BIN", "/nonexistent/evid")  # set but not a command: not the one on PATH
-    assert requires.check("evid").problem == "evid 0.8.0 or newer is not installed (not on PATH)"
+    assert requires.check("evid").problem == "evid 0.8.2 or newer is not installed (not on PATH)"
     assert requires.check("evid").problem in requires.problems()
 
 
@@ -52,12 +52,12 @@ def test_state_carries_the_problems(tmp_path, monkeypatch):
 
     wb = Workbench()
     assert wb.state()["problems"] is None  # not checked yet: the page asks again
-    wb.problems = ["evid 0.7.1 is older than this workbench needs (0.8.0 or newer)"]
+    wb.problems = ["evid 0.8.1 is older than this workbench needs (0.8.2 or newer)"]
     assert wb.state()["problems"] == wb.problems
 
 
 def test_source_tools_are_optional_but_named(tools, tmp_path, monkeypatch, capsys):
-    tools("0.8.0", "0.3.2")
+    tools("0.8.2", "0.3.2")
     monkeypatch.setenv("WORKBENCH_HUDOC_BIN", _stub(tmp_path, "hudoc", "0.1.4"))
     broken = tmp_path / "domdb"  # a stale env: a traceback with a version-like path, exit 1
     broken.write_text("#!/bin/sh\necho 'site-packages/treeparse-0.3.4/x.py ImportError' >&2\nexit 1\n")

@@ -78,7 +78,7 @@ background: the user's saves as `user:`, other changes as `agent:`.
   workdir. Every `.typ`, in any folder, loads it as `#setup(yaml("/refs/refs.yml"))`.
   `jura gather` rewrites it from the linked sets and `refs/extra/*.yml`. Any other
   `refs.yml` is in the wrong place and is not read: do not create one, do not run
-  `evid set gather` into the workdir, and do not search for the location (here or in the
+  `evid export gather` into the workdir, and do not search for the location (here or in the
   workbench's code). labquote prints only the entries a document cites, so the one file
   serves every memo.
 - Where every other file goes is below. Do not derive it from anywhere else.

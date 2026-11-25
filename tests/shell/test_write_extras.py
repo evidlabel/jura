@@ -985,7 +985,7 @@ def _close_control(url: str) -> None:
 
 
 def test_gather_writes_one_merged_store(case, monkeypatch):
-    """One refs/refs.yml: each set gathered to a temp file, then evid refs merge."""
+    """One refs/refs.yml: each set gathered to a temp file, then evid export merge."""
     calls = []
 
     def fake_run(argv, timeout=600):
@@ -1003,8 +1003,10 @@ def test_gather_writes_one_merged_store(case, monkeypatch):
     assert r == {"ref": "refs/refs.yml", "errors": [], "stray": []}
     assert (case / "refs" / "refs.yml").is_file()
     merge = next(c for c in calls if "merge" in c)
-    assert merge[:3] == ["evid", "refs", "merge"] and "-o" in merge
-    assert sum("set" in c and "gather" in c for c in calls) == 2  # one per linked set
+    assert merge[:3] == ["evid", "export", "merge"] and "-o" in merge
+    gathers = [c for c in calls if "gather" in c]
+    assert len(gathers) == 2  # one per linked set
+    assert all("export" in c and c[-1].endswith(("-laws.yml", "-notes.yml")) for c in gathers)
 
 
 def test_pdf_route_refuses_non_pdf(write_server):
