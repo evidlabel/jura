@@ -427,7 +427,9 @@ details.menu[open]>summary{border-color:var(--accent)}
 #treemenu[hidden]{display:none}
 #treemenu .where{font-family:var(--mono);font-size:11px;color:var(--dim);padding:4px 8px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #treemenu button{border:0;background:transparent;text-align:left;padding:5px 8px;border-radius:5px;font-size:13px}
-#treemenu button:hover{background:var(--sel)}
+#treemenu button:hover:not(:disabled){background:var(--sel)}
+#treemenu button.danger{color:var(--danger)}
+#treemenu .sep{height:1px;background:var(--line);margin:4px 2px}
 #detbar{display:flex;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--bg);flex-wrap:wrap;min-height:44px}
 #detbar #crumb{flex:0 1 auto}
 .ptoggles{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
@@ -559,6 +561,7 @@ html.embed .ptoggles:has(#pt-preview[hidden]){display:none}  /* Preview is its o
         <span class="kind" id="rootpath"></span><span id="rootname" hidden></span>
       </div></details>
       <button id="fball" title="All notes for the agent">Feedback</button>
+      <button id="b-tree-delete" class="danger" title="Delete the selected file or folder" disabled>Delete</button>
       <button id="b-term" hidden title="Agents pane on the right">Agents</button>
     </div>
     <div id="searchpop" hidden>
@@ -659,7 +662,7 @@ html.embed .ptoggles:has(#pt-preview[hidden]){display:none}  /* Preview is its o
 <dialog id="modal"><div class="mhead"><strong id="mtitle"></strong><span class="spacer"></span><span id="mactions"></span><button id="mclose">Close</button></div><div class="mbody" id="mbody"></div></dialog>
 <div id="toast"></div>
 <div id="focusveil" hidden></div>
-<div id="treemenu" hidden role="menu" aria-label="Add to this folder"><div class="where" id="treemenu-where"></div><button type="button" id="tm-file" role="menuitem">New file</button><button type="button" id="tm-dir" role="menuitem">New folder</button></div>
+<div id="treemenu" hidden role="menu" aria-label="File and folder actions"><div class="where" id="treemenu-where"></div><button type="button" id="tm-file" role="menuitem">New file</button><button type="button" id="tm-dir" role="menuitem">New folder</button><div class="sep" role="separator"></div><button type="button" id="tm-delete" class="danger" role="menuitem" disabled>Delete</button></div>
 <script>
 "use strict";
 const CFG = /*TREEDIT_CONFIG*/{};
@@ -1216,6 +1219,7 @@ function renderRecent(f) {
     box.append(r);
   }
   S.flashPaths.clear();
+  updateTreeDelete();
   renderOrphans();
 }
 function renderTree() {
@@ -1278,6 +1282,7 @@ function renderTree() {
   })(S.tree, 0);
   box.append(frag);
   S.flashPaths.clear();
+  updateTreeDelete();
   renderOrphans();
 }
 function multiClick(path, range, additive) {
@@ -2966,14 +2971,19 @@ function dirForNew(path) {  // a folder receives the new entry; a file's parent 
   if (!n) return '';
   return n.type === 'dir' && !n.linked ? n.path : parentOf(n.path);
 }
-let treeMenuAt = '';
+let treeMenuAt = '', treeMenuTarget = '';
 function openTreeMenu(e, path) {
   e.preventDefault();
   e.stopPropagation();
-  treeMenuAt = dirForNew(path);
+  treeMenuTarget = path || '';
+  treeMenuAt = dirForNew(treeMenuTarget);
   const menu = $('#treemenu'), where = $('#treemenu-where');
   where.textContent = 'in ' + (treeMenuAt || S.rootName) + '/';
   where.title = (treeMenuAt || S.rootName) + '/';
+  const n = treeMenuTarget ? S.byPath.get(treeMenuTarget) : null, del = $('#tm-delete');
+  del.disabled = !n || n.path === '';
+  del.textContent = n && n.path ? `Delete ${n.name}${n.type === 'dir' ? '/' : ''}` : 'Delete';
+  del.title = n && n.path ? `Delete ${n.path}${n.type === 'dir' ? ' and everything in it' : ''}` : '';
   menu.hidden = false;
   const pad = 6, w = menu.offsetWidth, h = menu.offsetHeight;
   menu.style.left = Math.max(pad, Math.min(e.clientX, innerWidth - w - pad)) + 'px';
@@ -2996,6 +3006,7 @@ document.addEventListener('mousedown', e => { if (!e.target.closest('#treemenu')
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#treemenu').hidden) { closeTreeMenu(); e.preventDefault(); } });
 $('#tm-file').onclick = () => { const b = treeMenuAt; closeTreeMenu(); newEntry('file', b); };
 $('#tm-dir').onclick = () => { const b = treeMenuAt; closeTreeMenu(); newEntry('dir', b); };
+$('#tm-delete').onclick = () => { const p = treeMenuTarget; closeTreeMenu(); if (p) deletePaths([p]); };
 async function newEntry(kind, base) {
   if (base === undefined) base = baseDir();
   const name = prompt(`New ${kind === 'dir' ? 'folder' : 'file'} in ${base || S.rootName}/\nName (may include subfolders, e.g. scripts/run.py):`);
@@ -3019,25 +3030,51 @@ async function renameSel() {
     await loadTree();
   } catch (e) { toast(e.message, true); }
 }
-async function deleteSel() {
-  const n = S.byPath.get(S.sel); if (!n || n.path === '') return;
-  let what = n.path;
-  if (n.link) what = `the link ${n.path} (its target is kept)`;
-  else if (n.type === 'dir') { const s = stats(n); what = `the folder ${n.path} and everything in it (${pl(s.files, 'file')}, ${pl(s.dirs, 'folder')})`; }
+function deleteWhat(n) {
+  if (n.link) return `the link ${n.path} (its target is kept)`;
+  if (n.type === 'dir') { const s = stats(n); return `the folder ${n.path} and everything in it (${pl(s.files, 'file')}, ${pl(s.dirs, 'folder')})`; }
+  return n.path;
+}
+async function deletePaths(paths) {
+  const nodes = paths.map(p => S.byPath.get(p)).filter(n => n && n.path !== '');
+  if (!nodes.length) return;
+  const targets = [];  // a folder already covers its selected children
+  for (const n of [...nodes].sort((a, b) => a.path.length - b.path.length)) {
+    if (!targets.some(t => n.path === t.path || n.path.startsWith(t.path + '/'))) targets.push(n);
+  }
+  let what = deleteWhat(targets[0]);
+  if (targets.length > 1) what = `${targets.length} selected items:\n` + targets.map(n => '· ' + n.path).join('\n');
   if (!confirm(`Delete ${what}?\nThis cannot be undone. Annotations on it are removed too.`)) return;
   try {
-    await api('POST', '/api/delete', { path: n.path });
-    if (S.file && (S.file.path === n.path || S.file.path.startsWith(n.path + '/'))) S.file = null;
-    for (const k of [...S.bufs.keys()]) if (k === n.path || k.startsWith(n.path + '/')) S.bufs.delete(k);
-    for (const k of [...S.draftSent.keys()]) if (k === n.path || k.startsWith(n.path + '/')) S.draftSent.delete(k);
-    S.sel = parentOf(n.path); hideBanner();
+    for (const n of targets) await api('POST', '/api/delete', { path: n.path });
+    for (const n of targets) {
+      const p = n.path;
+      if (S.file && (S.file.path === p || S.file.path.startsWith(p + '/'))) S.file = null;
+      for (const k of [...S.bufs.keys()]) if (k === p || k.startsWith(p + '/')) S.bufs.delete(k);
+      for (const k of [...S.draftSent.keys()]) if (k === p || k.startsWith(p + '/')) S.draftSent.delete(k);
+      for (const k of [...S.multi]) if (k === p || k.startsWith(p + '/')) S.multi.delete(k);
+      for (const k of [...S.expanded]) if (k === p || k.startsWith(p + '/')) S.expanded.delete(k);
+    }
+    if (S.multi.size <= 1) S.multi.clear();
+    if (!S.sel || targets.some(n => S.sel === n.path || S.sel.startsWith(n.path + '/'))) S.sel = parentOf(targets[0].path);
+    history.replaceState(null, '', '#' + encodeURIComponent(S.sel || ''));
+    hideBanner();
     await loadTree();
   } catch (e) { toast(e.message, true); }
+}
+function deleteSelected() {
+  return deletePaths(S.multi.size ? [...S.multi] : (S.sel ? [S.sel] : []));
+}
+function updateTreeDelete() {
+  const can = S.multi.size ? [...S.multi].some(p => p && S.byPath.has(p))
+                            : !!(S.sel && S.sel !== '' && S.byPath.has(S.sel));
+  $('#b-tree-delete').disabled = !can;
 }
 $('#b-newfile').onclick = () => newEntry('file');
 $('#b-newdir').onclick = () => newEntry('dir');
 $('#b-rename').onclick = renameSel;
-$('#b-delete').onclick = deleteSel;
+$('#b-delete').onclick = deleteSelected;
+$('#b-tree-delete').onclick = deleteSelected;
 
 /* ---------- misc ui ---------- */
 function typingIn(node) {  // a text field or an editor has the keys
